@@ -1,3 +1,36 @@
+# Version 0.12.1
+**2026-12-03**
+
+Quick patch with bugfixes and dependency updates.
+
+## What's Changed
+### Bugs fixed
+* Integrating sphere multiplication factor did not decrease when more output ports are opened by @oczoske in https://github.com/AstarVienna/ScopeSim/pull/1051
+* Bump skycalc_ipy from 0.8.0 to 0.8.1 by @teutoburg in https://github.com/AstarVienna/ScopeSim/pull/1059
+* SPEC mode: fix TIPTOP psf ingest by @janusbrink in https://github.com/AstarVienna/ScopeSim/pull/1065
+### Dependency Changes
+* Bump sphinxcontrib-mermaid from 2.1.0 to 2.1.1 in the dev-dependencies group by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1041
+* Bump urllib3 from 2.7.0 to 2.8.0 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1043
+* Bump jupyterlab from 4.6.3 to 4.6.4 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1046
+* Bump tqdm from 4.70.0 to 4.70.1 in the main-dependencies group by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1040
+* Bump tornado from 6.5.8 to 6.5.9 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1044
+* Bump notebook from 7.6.1 to 7.6.3 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1045
+* Bump the dev-dependencies group across 1 directory with 3 updates by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1056
+* Bump httpxyz from 0.31.2 to 0.42.1 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1058
+* Bump certifi from 2026.4.22 to 2026.10.18 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1055
+* Bump nbconvert from 7.17.1 to 7.17.2 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1053
+* Bump tornado from 6.5.9 to 6.6 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1054
+* Bump pillow from 12.3.0 to 13.0.0 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1052
+* Bump soupsieve from 2.9.2 to 4.0 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1063
+* Bump tornado from 6.6 to 6.6.1 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1064
+* Bump pyyaml from 6.0.3 to 6.0.4 in the main-dependencies group by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1066
+* Bump mistune from 3.3.3 to 3.3.4 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1069
+* Bump ipykernel from 7.3.0 to 7.4.0 in the dev-dependencies group across 1 directory by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1067
+* Bump synphot from 1.7.0 to 1.9.0 by @dependabot[bot] in https://github.com/AstarVienna/ScopeSim/pull/1068
+
+**Full Changelog**: https://github.com/AstarVienna/ScopeSim/compare/v0.12.0...v0.12.1
+
+
 # Version 0.12.0
 **2026-09-24**
 
