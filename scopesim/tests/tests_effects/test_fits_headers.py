@@ -324,4 +324,5 @@ class TestAllFitsKeywordEffects:
         assert hdr["SIM EFF0 class"] == "DetectorList"
         assert hdr["SIM SRC0 class"] == "Table"
         assert hdr["SIM SRC0 photometric_system"] == "ab"
-        assert hdr["SIM CONFIG SIM random seed"] is None
+        # Unset seed is concretized from entropy in observe() and kept for readout
+        assert isinstance(hdr["SIM CONFIG SIM random seed"], int)

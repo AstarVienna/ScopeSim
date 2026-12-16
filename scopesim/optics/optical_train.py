@@ -121,6 +121,7 @@ class OpticalTrain:
         self.detector_managers = []
         self.yaml_dicts = None
         self._last_source = None
+        self._obs_seed = None
 
         if cmds is not None:
             self.load(cmds)
@@ -258,6 +259,10 @@ class OpticalTrain:
                 self.cmds["!SIM.random.seed"]
             )
             self.cmds["!SIM.random.seed"] = np.random.SeedSequence().entropy
+
+        # Remember the root seed of this observation, because readout(reset=True)
+        # clears the layer it is stored in.
+        self._obs_seed = self.cmds["!SIM.random.seed"]
 
         # self.set_focus(**kwargs)    # put focus back on current instrument package
 
@@ -477,6 +482,10 @@ class OpticalTrain:
         """
         if reset:
             self.cmds.clear()
+            if self._obs_seed is not None and self.cmds["!SIM.random.seed"] is None:
+                # Restore the root seed concretized in observe(), so that all
+                # readouts of one observation share it.
+                self.cmds["!SIM.random.seed"] = self._obs_seed
 
         # Hack to make sure AutoExposure and Quantization work properly.
         # Should probably be removed once #428 is fixed properly.
