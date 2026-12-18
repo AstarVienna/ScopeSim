@@ -62,6 +62,7 @@ class SpectralTrace:
         "extension_id": 2,
         "spline_order": 4,
         "pixel_size": None,
+        "invalid_row_tol": 0.1,     # [mm], see `invalid_trace_rows`
         "description": "<no description>",
     }
 
@@ -86,6 +87,7 @@ class SpectralTrace:
             raise ValueError("trace_tbl must be one of (fits.BinTableHDU, "
                              "fits.TableHDU, astropy.Table) but is "
                              f"{type(trace_tbl)}")
+        self._drop_invalid_rows()
         self.compute_interpolation_functions()
 
         # Declaration of other attributes
@@ -119,6 +121,21 @@ class SpectralTrace:
         return {"wave_min": wave_min, "wave_max": wave_max,
                 "trace_id": self.trace_id, "aperture_id": aperture_id}
 
+
+    def _drop_invalid_rows(self):
+        """Remove table rows that would corrupt the polynomial fits."""
+        bad = invalid_trace_rows(
+            self.table[self.meta["x_colname"]],
+            self.table[self.meta["y_colname"]],
+            self.table[self.meta["s_colname"]],
+            self.table[self.meta["wave_colname"]],
+            tol=self.meta["invalid_row_tol"])
+        if bad.any():
+            logger.warning(
+                "Spectral trace %s: ignoring %d invalid table row(s) "
+                "(non-finite, or x/y = 0 off the trace)",
+                self.meta.get("trace_id", "<unknown trace id>"), bad.sum())
+            self.table = self.table[~bad]
 
     def compute_interpolation_functions(self):
         """
@@ -977,6 +994,34 @@ class Transform2D():
         dmat_y = (mat.T * np.arange(self.ny)).T[1:, :]
 
         return Transform2D(dmat_x), Transform2D(dmat_y)
+
+
+def invalid_trace_rows(x, y, xi, lam, tol=0.1):
+    """Return a mask of trace-table rows that cannot belong to the trace.
+
+    The transforms of `SpectralTrace` are unweighted least-squares
+    polynomial fits, so a single bad row bends them over the whole trace.
+    Flagged are rows with a non-finite value, and placeholder rows with
+    ``x == 0`` or ``y == 0`` that lie more than `tol` (focal-plane units,
+    mm) from the straight line in `xi` through the other rows of the same
+    wavelength. Example: rows of vignetted rays in the MICADO trace file
+    (``x = 0`` at ``xi = -5``), which moved pinhole traces by up to 0.5
+    arcsec and wavelengths by up to 20 pixels.
+    """
+    x, y, xi, lam = (np.asarray(arr, dtype=float) for arr in (x, y, xi, lam))
+    bad = ~(np.isfinite(x) & np.isfinite(y) & np.isfinite(xi)
+            & np.isfinite(lam))
+    cand = ~bad & ((x == 0) | (y == 0))
+    for wave in np.unique(lam[cand]):
+        rows = np.flatnonzero((lam == wave) & ~bad)
+        ref = rows[~cand[rows]]
+        if len(np.unique(xi[ref])) < 2:
+            continue
+        for coord in (x, y):
+            pfit = np.polyfit(xi[ref], coord[ref], 1)
+            off = np.abs(coord[rows] - np.polyval(pfit, xi[rows])) > tol
+            bad[rows] |= cand[rows] & off
+    return bad
 
 
 def fit2matrix(fit):
