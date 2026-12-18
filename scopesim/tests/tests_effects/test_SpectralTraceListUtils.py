@@ -10,8 +10,10 @@ import numpy as np
 from astropy.io import fits
 
 from astropy import units as u
+from astropy.table import Table
 
 from scopesim.effects.spectral_trace_list_utils import SpectralTrace
+from scopesim.effects.spectral_trace_list_utils import invalid_trace_rows
 from scopesim.effects.spectral_trace_list_utils import Transform2D, power_vector
 from scopesim.effects.spectral_trace_list_utils import make_image_interpolations
 from scopesim.effects.spectral_trace_list_utils import XiLamImage
@@ -38,6 +40,56 @@ class TestSpectralTrace:
         trace_tbl = tlo.trace_5()
         spt = SpectralTrace(trace_tbl)
         assert spt.dispersion_axis == 'y'
+
+def _linear_trace_table(bad_row=False):
+    """Linear trace: x along the slit, y along the dispersion [mm]."""
+    lam, xi = np.meshgrid(np.arange(1.40, 1.90, 0.02),
+                          [-5.0, -1.5, 0.0, 1.5, 10.0])
+    lam, xi = lam.ravel(), xi.ravel()
+    x = -3.8 * xi + 6.0 * (lam - 1.65)
+    y = 200.0 * (lam - 1.65) + 0.03 * xi
+    if bad_row:     # placeholder row as in the MICADO trace file
+        i = np.flatnonzero((xi == -5.0) & np.isclose(lam, 1.40))[0]
+        x[i] = 0.0
+        y[i] = -45.0
+    return Table({"wavelength": lam, "xi": xi, "x": x, "y": y})
+
+
+class TestInvalidTraceRows:
+    def test_flags_placeholder_row_only(self):
+        tbl = _linear_trace_table(bad_row=True)
+        bad = invalid_trace_rows(tbl["x"], tbl["y"], tbl["xi"],
+                                 tbl["wavelength"])
+        assert bad.sum() == 1
+        assert tbl["x"][bad][0] == 0.0
+
+    def test_keeps_rows_on_the_trace_at_zero(self):
+        # x = 0 exactly where the trace crosses it: must be kept
+        tbl = _linear_trace_table()
+        tbl["x"] -= tbl["x"][0]
+        bad = invalid_trace_rows(tbl["x"], tbl["y"], tbl["xi"],
+                                 tbl["wavelength"])
+        assert not bad.any()
+
+    def test_flags_non_finite_rows(self):
+        tbl = _linear_trace_table()
+        tbl["y"][3] = np.nan
+        bad = invalid_trace_rows(tbl["x"], tbl["y"], tbl["xi"],
+                                 tbl["wavelength"])
+        assert bad.sum() == 1 and bad[3]
+
+    def test_spectral_trace_ignores_placeholder_row(self):
+        clean = SpectralTrace(_linear_trace_table(), x_colname="x",
+                              y_colname="y", s_colname="xi")
+        dirty = SpectralTrace(_linear_trace_table(bad_row=True),
+                              x_colname="x", y_colname="y", s_colname="xi")
+        assert len(dirty.table) == len(clean.table) - 1
+        xi = np.linspace(-5, 10, 31)
+        lam = np.full_like(xi, 1.65)
+        x, y = clean.xilam2x(xi, lam), clean.xilam2y(xi, lam)
+        assert np.allclose(dirty.xy2xi(x, y), xi, atol=1e-3)
+        assert np.allclose(dirty.xy2lam(x, y), lam, atol=1e-5)
+
 
 class TestSpectralTracePlot:
     """Tests for SpectralTrace.plot()"""
