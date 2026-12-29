@@ -3,7 +3,7 @@
 import numpy as np
 from numpy.typing import ArrayLike
 
-from astropy.io.fits import ImageHDU
+from astropy.io.fits import BinTableHDU, Header, ImageHDU
 from astropy.wcs import WCS
 
 from ..optics import ImagePlane
@@ -59,7 +59,16 @@ class Detector:
     @property
     def hdu(self):
         """Return internal HDU."""
-        self._hdu.header.update(stringify_dict(self.meta, fits_safe=True))
+        metadata = stringify_dict(self.meta, fits_safe=True)
+        if isinstance(self._hdu, BinTableHDU):
+            # MOSAIC can replace the image with a table. Keep detector metadata
+            # without copying image dimensions or constructing a sky WCS.
+            header = Header(metadata)
+            header.strip()
+            self._hdu.header.update(header)
+            return self._hdu
+
+        self._hdu.header.update(metadata)
 
         pixel_scale = from_currsys("!INST.pixel_scale", self.cmds)
         plate_scale = from_currsys("!INST.plate_scale", self.cmds)

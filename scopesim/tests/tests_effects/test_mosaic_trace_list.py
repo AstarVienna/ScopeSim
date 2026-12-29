@@ -201,3 +201,23 @@ class TestImage:
 
     def test_image_detector_has_image(self, apply_image):
         assert isinstance(apply_image._hdu, fits.ImageHDU)
+
+
+@pytest.mark.usefixtures("patch_mock_path_mosaic")
+@pytest.mark.parametrize("output_format", ["collapse1d", "table"])
+def test_mosaic_table_roundtrip(output_format, detector, tmp_path):
+    """Detector metadata must not overwrite the FITS table dimensions."""
+    effect = MosaicOutputFormat(filename="TRACE_MOS-LR-J.fits",
+                                format=output_format)
+    det = Detector(fits.Header(detector.meta), DET_ID=42)
+    det.data[:] = detector.data
+    effect.apply_to(det)
+
+    path = tmp_path / "mosaic.fits"
+    fits.HDUList([fits.PrimaryHDU(), det.hdu]).writeto(path)
+    with fits.open(path) as hdul:
+        assert hdul[1].header["NAXIS1"] == det.data.dtype.itemsize
+        assert hdul[1].header["NAXIS2"] == len(det.data)
+        assert hdul[1].header["DET_ID"] == 42
+        np.testing.assert_array_equal(hdul[1].data["spectrum"],
+                                      det.data["spectrum"])
