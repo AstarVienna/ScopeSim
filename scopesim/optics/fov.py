@@ -63,9 +63,14 @@ class FieldOfView:
 
     The wavelength range is given by waverange.
 
+    ``table_bounds``, when provided, contains the lower and upper spatial
+    bounds in arcsec for table sources. FOVManager supplies the original
+    volume bounds to keep adjacent chunks exactly aligned for point sources.
+
     """
 
-    def __init__(self, header, waverange, detector_header=None, cmds=None, **kwargs):
+    def __init__(self, header, waverange, detector_header=None, cmds=None,
+                 *, table_bounds=None, **kwargs):
         self.meta = {
             "id": None,
             "wave_min": quantify(waverange[0], u.um),
@@ -90,6 +95,8 @@ class FieldOfView:
         self.meta.update(kwargs)
 
         self.cmds = cmds
+        # Shared volume edges (arcsec), independent of WCS roundoff.
+        self._table_bounds = table_bounds
 
         if not any(has_needed_keywords(header, s) for s in {"", "S"}):
             raise ValueError(
@@ -163,7 +170,8 @@ class FieldOfView:
 
         corners_arcsec, _ = self.get_corners("arcsec")
         corners_deg, _ = self.get_corners("deg")
-        minmax = array_minmax(corners_arcsec) * u.arcsec
+        minmax = (array_minmax(corners_arcsec) if self._table_bounds is None
+                  else self._table_bounds) * u.arcsec
 
         for field in fields_in_fov:
             if isinstance(field, TableSourceField):
@@ -254,10 +262,19 @@ class FieldOfView:
 
         for field in fields:
             field_corners = field.get_corners("arcsec")
-            is_inside_fov = (
-                (field_corners.max(axis=0) > fov_corners.min(axis=0)).all() and
-                (field_corners.min(axis=0) < fov_corners.max(axis=0)).all()
-            )
+            if isinstance(field, TableSourceField) and self._table_bounds is not None:
+                # Match extract_area_from_table: include the lower edge,
+                # exclude the upper edge, including single-point tables.
+                lower, upper = self._table_bounds
+                is_inside_fov = (
+                    (field_corners.max(axis=0) >= lower).all() and
+                    (field_corners.min(axis=0) < upper).all()
+                )
+            else:
+                is_inside_fov = (
+                    (field_corners.max(axis=0) > fov_corners.min(axis=0)).all() and
+                    (field_corners.min(axis=0) < fov_corners.max(axis=0)).all()
+                )
             if is_inside_fov:
                 yield field
 
