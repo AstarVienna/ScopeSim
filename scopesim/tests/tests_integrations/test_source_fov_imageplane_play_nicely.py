@@ -270,3 +270,30 @@ class TestFlatSourceThroughASlitFOV:
         # edges, no step in the profile across the slit
         assert data.min() > 0
         np.testing.assert_allclose(data, data.max(), rtol=1e-6)
+
+
+@pytest.mark.parametrize("x, y", [(0, 0), (0, 5), (0.37, 0.41),
+                                  (-1e-10, 1e-10), (1e-10, -1e-10)])
+def test_chunked_point_sources_conserve_flux(x, y):
+    """A point on a shared FOV boundary belongs to exactly one chunk."""
+    from synphot import SourceSpectrum, ConstFlux1D
+    from scopesim import Source
+    from scopesim.tests.mocks.load_basic_instrument import load_example_optical_train
+
+    def flux(chunked):
+        props = {"!DET.width": 320, "!DET.height": 320}
+        if chunked:
+            props.update({"!SIM.computing.chunk_size": 160,
+                          "!SIM.computing.max_segment_size": 160 ** 2})
+        opt = load_example_optical_train(set_modes=["imaging"], properties=props)
+        opt["atmospheric_radiometry"].include = False
+        opt["psf"].include = False
+        source = Source(x=[x], y=[y], ref=[0], weight=[1],
+                        spectra=[SourceSpectrum(ConstFlux1D, amplitude=1 * u.mJy)])
+        opt.observe(source)
+        assert len(opt.fov_manager.fovs) == (4 if chunked else 1)
+        return opt.image_planes[0].image.sum()
+
+    unchunked_flux = flux(False)
+    assert unchunked_flux > 0
+    assert flux(True) == approx(unchunked_flux, rel=1e-6)

@@ -212,6 +212,8 @@ class FOVManager:
                 (vol["wave_min"], vol["wave_max"]),
                 detector_header=dethdr,
                 cmds=self.cmds,
+                table_bounds=np.array([[vol["x_min"], vol["y_min"]],
+                                       [vol["x_max"], vol["y_max"]]]),
                 **vol["meta"],
             )
 
